@@ -52,11 +52,11 @@ def draw_game(pixels: list[list[str]]) -> None:
 
 
 def left_player_scored(game_state: GameState, term_size: os.terminal_size) -> bool:
-    return game_state.ball.horizontal == term_size.columns - 1
+    return game_state.ball.horizontal >= term_size.columns - 1
 
 
 def right_player_scored(game_state: GameState, term_size: os.terminal_size) -> bool:
-    return game_state.ball.horizontal == 1
+    return game_state.ball.horizontal <= 1
 
 
 def right_paddle_hit(
