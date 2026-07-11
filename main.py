@@ -13,7 +13,7 @@ import keyboard_utils
 import terminal_utils
 
 BALL_SPEED = 100
-TARGET_FPS = 120
+TARGET_FPS = 60
 DELTA_TIME = 1 / TARGET_FPS
 DEBUG = True
 
