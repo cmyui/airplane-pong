@@ -13,7 +13,8 @@ import keyboard_utils
 import terminal_utils
 
 BALL_SPEED = 100
-DELTA_TIME = 1 / 120
+TARGET_FPS = 120
+DELTA_TIME = 1 / TARGET_FPS
 DEBUG = True
 
 
@@ -290,6 +291,8 @@ def main() -> int:
         )
         while game_state.running:
             try:
+                frame_start = time.perf_counter()
+
                 new_term_size = os.get_terminal_size()
                 if new_term_size != prev_term_size:
                     print("Handling resize")
@@ -308,7 +311,12 @@ def main() -> int:
                         reset_score=False,
                     )
 
-                time.sleep(DELTA_TIME)
+                frame_end = time.perf_counter()
+                elapsed = frame_end - frame_start
+                remaining = DELTA_TIME - elapsed
+                if remaining > 0:
+                    time.sleep(remaining)
+
             except (KeyboardInterrupt, EOFError):
                 game_state.running = False
     finally:
