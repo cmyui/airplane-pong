@@ -66,7 +66,9 @@ def right_paddle_hit(
 ) -> bool:
     return (
         game_state.ball.horizontal >= term_size.columns - 2
-        and game_state.ball.vertical in right_paddle_vertical_offsets
+        # TODO one of these should prob be < or > without =
+        and game_state.ball.vertical >= right_paddle_vertical_offsets[0]
+        and game_state.ball.vertical <= right_paddle_vertical_offsets[-1]
     )
 
 
@@ -77,7 +79,9 @@ def left_paddle_hit(
 ) -> bool:
     return (
         game_state.ball.horizontal <= 2
-        and game_state.ball.vertical in left_paddle_vertical_offsets
+        # TODO one of these should prob be < or > without =
+        and game_state.ball.vertical >= left_paddle_vertical_offsets[0]
+        and game_state.ball.vertical <= left_paddle_vertical_offsets[-1]
     )
 
 
@@ -87,6 +91,22 @@ def bottom_hit(game_state: GameState, term_size: os.terminal_size) -> bool:
 
 def top_hit(game_state: GameState, term_size: os.terminal_size) -> bool:
     return game_state.ball.horizontal == 0
+
+
+def get_angle_change_for_paddle_hit(
+    game_state: GameState,
+    term_size: os.terminal_size,
+    paddle: Paddle,
+    paddle_vertical_offsets: range,
+) -> float:
+    half_span = (paddle.height - 1) / 2
+    center = paddle.height // 2 + 1
+    offset_from_center = (
+        paddle.height - (paddle_vertical_offsets[-1] - game_state.ball.vertical)
+    ) - center
+    relative_hit = offset_from_center / half_span
+    max_angle_change = 10.0  # TODO normalize by term height
+    return max_angle_change * relative_hit
 
 
 def run_game_frame(game_state: GameState, term_size: os.terminal_size) -> None:
@@ -128,23 +148,21 @@ def run_game_frame(game_state: GameState, term_size: os.terminal_size) -> None:
 
     # when a paddle is hit, calculate the angle the ball should travel
     if right_paddle_hit(game_state, term_size, right_paddle_vertical_offsets):
-        # 270 + (13.5 * ball_offset_from_paddle_center)
-        paddle_height = len(right_paddle_vertical_offsets)
-        center = paddle_height // 2 + 1
-        offset_from_center = (
-            paddle_height
-            - (right_paddle_vertical_offsets[-1] - game_state.ball.vertical)
-        ) - center
-        game_state.ball.angle = 270 - (13.5 * offset_from_center)
+        new_angle = get_angle_change_for_paddle_hit(
+            game_state,
+            term_size,
+            game_state.right_paddle,
+            right_paddle_vertical_offsets,
+        )
+        game_state.ball.angle = 270 - new_angle
     elif left_paddle_hit(game_state, term_size, left_paddle_vertical_offsets):
-        # 90 + (13.5 * ball_offset_from_paddle_center)
-        paddle_height = len(left_paddle_vertical_offsets)
-        center = paddle_height // 2 + 1
-        offset_from_center = (
-            paddle_height
-            - (left_paddle_vertical_offsets[-1] - game_state.ball.vertical)
-        ) - center
-        game_state.ball.angle = 90 + (13.5 * offset_from_center)
+        new_angle = get_angle_change_for_paddle_hit(
+            game_state,
+            term_size,
+            game_state.left_paddle,
+            left_paddle_vertical_offsets,
+        )
+        game_state.ball.angle = 90 + new_angle
 
     # TODO: handle reflection when hitting top or bottom of terminal
     if bottom_hit(game_state, term_size):
