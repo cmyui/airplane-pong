@@ -6,9 +6,10 @@ import os
 import sys
 import termios
 import time
-from dataclasses import dataclass
 import tty
-import keyboard
+from dataclasses import dataclass
+
+import keyboard_utils
 import terminal_utils
 
 BALL_SPEED = 100
@@ -62,8 +63,12 @@ def write_game_state_to_debug_file(
 
 
 def draw_game(pixels: list[list[str]]) -> None:
-    for line in pixels:
-        terminal_utils.print_rainbow("".join(line))
+    frame = "\n".join(
+        terminal_utils.ansi_rainbow_text("".join(line)) for line in pixels
+    )
+    sys.stdout.write(terminal_utils.CURSOR_HOME)
+    sys.stdout.write(frame)
+    sys.stdout.flush()
 
 
 def left_player_scored(game_state: GameState, term_size: os.terminal_size) -> bool:
@@ -146,7 +151,7 @@ def run_game_frame(game_state: GameState, term_size: os.terminal_size) -> None:
     ## handle player controls
     # TODO: don't let players move paddles outside of term bounds
 
-    pressed_key = keyboard.is_key_pressed()  # TODO get_pressed_keys()?
+    pressed_key = keyboard_utils.is_key_pressed()  # TODO get_pressed_keys()?
 
     # left paddle
     if pressed_key == "a":  # move left up
@@ -278,12 +283,20 @@ def main() -> int:
 
     try:
         tty.setcbreak(sys.stdin.fileno())
+        sys.stdout.write(
+            terminal_utils.CLEAR_SCREEN
+            + terminal_utils.CURSOR_HOME
+            + terminal_utils.HIDE_CURSOR
+        )
         while game_state.running:
             try:
                 new_term_size = os.get_terminal_size()
                 if new_term_size != prev_term_size:
                     print("Handling resize")
                     game_state = get_new_game_state(new_term_size)
+                    sys.stdout.write(
+                        terminal_utils.CLEAR_SCREEN + terminal_utils.CURSOR_HOME
+                    )
                     prev_term_size = new_term_size
 
                 run_game_frame(game_state, new_term_size)
@@ -296,10 +309,10 @@ def main() -> int:
                     )
 
                 time.sleep(DELTA_TIME)
-                os.system("clear")
             except (KeyboardInterrupt, EOFError):
                 game_state.running = False
     finally:
+        sys.stdout.write(terminal_utils.SHOW_CURSOR + "\n")
         termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old_term_state)
 
     return 0

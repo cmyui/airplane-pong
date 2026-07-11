@@ -2,9 +2,17 @@ import colorsys
 from functools import cache
 
 
+CLEAR_SCREEN = "\x1b[2J"
+CURSOR_HOME = "\x1b[H"
+HIDE_CURSOR = "\x1b[?25l"
+SHOW_CURSOR = "\x1b[?25h"
+
+
 @cache
 def rainbow_color_stops(
-    n: int = 10, lum: float = 0.5, end: float = 2 / 3
+    n: int = 10,
+    lum: float = 0.5,
+    end: float = 2 / 3,
 ) -> list[tuple[int, int, int]]:
     # https://stackoverflow.com/a/58811633
     return [
@@ -15,13 +23,9 @@ def rainbow_color_stops(
     ]
 
 
-def _fmt_rainbow(msg: str, end: float = 2 / 3) -> str:
+def ansi_rainbow_text(msg: str, end: float = 2 / 3) -> str:
     cols = [
         f"\x1b[38;2;{r};{g};{b}m"
         for r, g, b in rainbow_color_stops(n=len(msg), end=end)
     ]
     return "".join([f"{cols[i]}{c}" for i, c in enumerate(msg)]) + "\x1b[0m"
-
-
-def print_rainbow(msg: str, rainbow_end: float = 2 / 3, end: str = "\n") -> None:
-    print(f"{_fmt_rainbow(msg, rainbow_end)}{end}", end="")
