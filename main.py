@@ -129,6 +129,7 @@ def run_game_frame(game_state: GameState, term_size: os.terminal_size) -> None:
     # - (although the game will be stupid @ these dims)
 
     ## handle player controls
+    # TODO: don't let players move paddles outside of term bounds
 
     pressed_key = keyboard.is_key_pressed()  # TODO get_pressed_keys()?
 
