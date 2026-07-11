@@ -279,22 +279,26 @@ def main() -> int:
     try:
         tty.setcbreak(sys.stdin.fileno())
         while game_state.running:
-            new_term_size = os.get_terminal_size()
-            if new_term_size != prev_term_size:
-                # TODO idk why this doesnt trigger
-                print("Handling resize")
-                game_state = get_new_game_state(new_term_size)
+            try:
+                new_term_size = os.get_terminal_size()
+                if new_term_size != prev_term_size:
+                    print("Handling resize")
+                    game_state = get_new_game_state(new_term_size)
+                    prev_term_size = new_term_size
 
-            run_game_frame(game_state, new_term_size)
-            if game_state.point_scored:
-                game_state = get_new_game_state(
-                    term_size=new_term_size,
-                    prev_game_state=game_state,
-                    reset_score=False,
-                )
+                run_game_frame(game_state, new_term_size)
 
-            time.sleep(DELTA_TIME)
-            os.system("clear")
+                if game_state.point_scored:
+                    game_state = get_new_game_state(
+                        term_size=new_term_size,
+                        prev_game_state=game_state,
+                        reset_score=False,
+                    )
+
+                time.sleep(DELTA_TIME)
+                os.system("clear")
+            except (KeyboardInterrupt, EOFError):
+                game_state.running = False
     finally:
         termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old_term_state)
 
