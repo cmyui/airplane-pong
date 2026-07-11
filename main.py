@@ -281,7 +281,10 @@ def main() -> int:
             new_term_size = os.get_terminal_size()
             if new_term_size != prev_term_size:
                 print("Handling resize")
-                game_state = get_new_game_state(new_term_size)
+                game_state = get_new_game_state(
+                    new_term_size,
+                    prev_game_state=game_state,
+                )
                 sys.stdout.write(
                     terminal_utils.CLEAR_SCREEN + terminal_utils.CURSOR_HOME
                 )
