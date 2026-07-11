@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import dataclasses
+import json
 import math
 import os
 import sys
@@ -11,6 +13,7 @@ import terminal_utils
 
 BALL_SPEED = 100
 DELTA_TIME = 1 / 120
+DEBUG = True
 
 
 @dataclass
@@ -44,6 +47,18 @@ class GameState:
     ball: Ball
     score: Score
     point_scored: bool
+
+
+def write_game_state_to_debug_file(
+    game_state: GameState,
+    term_size: os.terminal_size,
+) -> None:
+    file_data = {
+        "game_state": dataclasses.asdict(game_state),
+        "term_size": term_size,
+    }
+    with open("debug_file.json", "w+") as f:
+        f.write(json.dumps(file_data, indent=2))
 
 
 def draw_game(pixels: list[list[str]]) -> None:
@@ -86,11 +101,11 @@ def left_paddle_hit(
 
 
 def bottom_hit(game_state: GameState, term_size: os.terminal_size) -> bool:
-    return game_state.ball.horizontal == term_size.lines
+    return game_state.ball.vertical >= term_size.lines - 1
 
 
 def top_hit(game_state: GameState, term_size: os.terminal_size) -> bool:
-    return game_state.ball.horizontal == 0
+    return game_state.ball.vertical <= 1
 
 
 def get_angle_change_for_paddle_hit(
@@ -165,12 +180,6 @@ def run_game_frame(game_state: GameState, term_size: os.terminal_size) -> None:
         )
         game_state.ball.angle = 90 + new_angle
 
-    # TODO: handle reflection when hitting top or bottom of terminal
-    if bottom_hit(game_state, term_size):
-        ...
-    elif top_hit(game_state, term_size):
-        ...
-
     ball_angle_radians = math.radians(game_state.ball.angle)
     velocity_y = BALL_SPEED * math.sin(ball_angle_radians)
     velocity_x = -BALL_SPEED * math.cos(ball_angle_radians)
@@ -189,6 +198,22 @@ def run_game_frame(game_state: GameState, term_size: os.terminal_size) -> None:
         game_state.point_scored = True
         return
 
+    # TODO: handle reflection when hitting top or bottom of terminal
+    if bottom_hit(game_state, term_size):
+        if game_state.ball.angle < 180:
+            diff_from_90 = abs(90 - game_state.ball.angle)
+            game_state.ball.angle -= diff_from_90 * 2
+        else:
+            diff_from_270 = abs(270 - game_state.ball.angle)
+            game_state.ball.angle += diff_from_270 * 2
+    elif top_hit(game_state, term_size):
+        if game_state.ball.angle < 180:
+            diff_from_90 = abs(90 - game_state.ball.angle)
+            game_state.ball.angle += diff_from_90 * 2
+        else:
+            diff_from_270 = abs(270 - game_state.ball.angle)
+            game_state.ball.angle -= diff_from_270 * 2
+
     ## draw updates to the terminal screen
 
     # left paddle
@@ -203,6 +228,9 @@ def run_game_frame(game_state: GameState, term_size: os.terminal_size) -> None:
     ball_x = int(game_state.ball.vertical)
     ball_y = int(game_state.ball.horizontal)
     pixels[ball_x][ball_y] = "*"
+
+    if DEBUG:
+        write_game_state_to_debug_file(game_state, term_size)
 
     draw_game(pixels)
 
