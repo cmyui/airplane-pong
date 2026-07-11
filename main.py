@@ -14,7 +14,7 @@ DELTA_TIME = 1 / 120
 
 
 @dataclass
-class Receptor:
+class Paddle:
     vertical: int
     # horizontal fixed @ edges+-2
     height: int
@@ -39,8 +39,8 @@ class Score:
 @dataclass
 class GameState:
     running: bool
-    left_receptor: Receptor
-    right_receptor: Receptor
+    left_paddle: Paddle
+    right_paddle: Paddle
     ball: Ball
     score: Score
     point_scored: bool
@@ -59,25 +59,25 @@ def right_player_scored(game_state: GameState, term_size: os.terminal_size) -> b
     return game_state.ball.horizontal == 1
 
 
-def right_receptor_hit(
+def right_paddle_hit(
     game_state: GameState,
     term_size: os.terminal_size,
-    right_receptor_vertical_offsets: range,
+    right_paddle_vertical_offsets: range,
 ) -> bool:
     return (
         game_state.ball.horizontal >= term_size.columns - 2
-        and game_state.ball.vertical in right_receptor_vertical_offsets
+        and game_state.ball.vertical in right_paddle_vertical_offsets
     )
 
 
-def left_receptor_hit(
+def left_paddle_hit(
     game_state: GameState,
     term_size: os.terminal_size,
-    left_receptor_vertical_offsets: range,
+    left_paddle_vertical_offsets: range,
 ) -> bool:
     return (
         game_state.ball.horizontal <= 2
-        and game_state.ball.vertical in left_receptor_vertical_offsets
+        and game_state.ball.vertical in left_paddle_vertical_offsets
     )
 
 
@@ -95,54 +95,54 @@ def run_game_frame(game_state: GameState, term_size: os.terminal_size) -> None:
 
     pixels = [[" " for _ in range(term_size.columns)] for _ in range(term_size.lines)]
 
-    left_receptor_vertical_offsets = range(
-        game_state.left_receptor.vertical - game_state.left_receptor.height // 2,
-        game_state.left_receptor.vertical + game_state.left_receptor.height // 2 + 1,
+    left_paddle_vertical_offsets = range(
+        game_state.left_paddle.vertical - game_state.left_paddle.height // 2,
+        game_state.left_paddle.vertical + game_state.left_paddle.height // 2 + 1,
     )
-    right_receptor_vertical_offsets = range(
-        game_state.right_receptor.vertical - game_state.left_receptor.height // 2,
-        game_state.right_receptor.vertical + game_state.left_receptor.height // 2 + 1,
+    right_paddle_vertical_offsets = range(
+        game_state.right_paddle.vertical - game_state.left_paddle.height // 2,
+        game_state.right_paddle.vertical + game_state.left_paddle.height // 2 + 1,
     )
 
-    # receptors go 2 chars from edges
-    # receptors must be at least 1 char wide
+    # paddles go 2 chars from edges
+    # paddles must be at least 1 char wide
     # - (although the game will be stupid @ these dims)
 
     ## handle player controls
 
     pressed_key = keyboard.is_key_pressed()  # TODO get_pressed_keys()?
 
-    # left receptor
+    # left paddle
     if pressed_key == "a":  # move left up
-        game_state.left_receptor.vertical -= 1
+        game_state.left_paddle.vertical -= 1
     elif pressed_key == "s":  # move left down
-        game_state.left_receptor.vertical += 1
+        game_state.left_paddle.vertical += 1
 
-    # right receptor
+    # right paddle
     if pressed_key == "k":  # move right up
-        game_state.right_receptor.vertical -= 1
+        game_state.right_paddle.vertical -= 1
     elif pressed_key == "l":  # move right down
-        game_state.right_receptor.vertical += 1
+        game_state.right_paddle.vertical += 1
 
-    ## handle receptor hits
+    ## handle paddle hits
 
-    # when a receptor is hit, calculate the angle the ball should travel
-    if right_receptor_hit(game_state, term_size, right_receptor_vertical_offsets):
-        # 270 + (13.5 * ball_offset_from_receptor_center)
-        receptor_height = len(right_receptor_vertical_offsets)
-        center = receptor_height // 2 + 1
+    # when a paddle is hit, calculate the angle the ball should travel
+    if right_paddle_hit(game_state, term_size, right_paddle_vertical_offsets):
+        # 270 + (13.5 * ball_offset_from_paddle_center)
+        paddle_height = len(right_paddle_vertical_offsets)
+        center = paddle_height // 2 + 1
         offset_from_center = (
-            receptor_height
-            - (right_receptor_vertical_offsets[-1] - game_state.ball.vertical)
+            paddle_height
+            - (right_paddle_vertical_offsets[-1] - game_state.ball.vertical)
         ) - center
         game_state.ball.angle = 270 - (13.5 * offset_from_center)
-    elif left_receptor_hit(game_state, term_size, left_receptor_vertical_offsets):
-        # 90 + (13.5 * ball_offset_from_receptor_center)
-        receptor_height = len(left_receptor_vertical_offsets)
-        center = receptor_height // 2 + 1
+    elif left_paddle_hit(game_state, term_size, left_paddle_vertical_offsets):
+        # 90 + (13.5 * ball_offset_from_paddle_center)
+        paddle_height = len(left_paddle_vertical_offsets)
+        center = paddle_height // 2 + 1
         offset_from_center = (
-            receptor_height
-            - (left_receptor_vertical_offsets[-1] - game_state.ball.vertical)
+            paddle_height
+            - (left_paddle_vertical_offsets[-1] - game_state.ball.vertical)
         ) - center
         game_state.ball.angle = 90 + (13.5 * offset_from_center)
 
@@ -172,12 +172,12 @@ def run_game_frame(game_state: GameState, term_size: os.terminal_size) -> None:
 
     ## draw updates to the terminal screen
 
-    # left receptor
-    for vertical_offset in left_receptor_vertical_offsets:
+    # left paddle
+    for vertical_offset in left_paddle_vertical_offsets:
         pixels[vertical_offset][2] = "="
 
-    # right receptor
-    for vertical_offset in right_receptor_vertical_offsets:
+    # right paddle
+    for vertical_offset in right_paddle_vertical_offsets:
         pixels[vertical_offset][term_size.columns - 2] = "="
 
     # ball
@@ -188,8 +188,8 @@ def run_game_frame(game_state: GameState, term_size: os.terminal_size) -> None:
     draw_game(pixels)
 
 
-def get_new_receptor(term_size: os.terminal_size) -> Receptor:
-    return Receptor(
+def get_new_paddle(term_size: os.terminal_size) -> Paddle:
+    return Paddle(
         vertical=term_size.lines // 2,
         height=min(term_size.lines - 2, 5),
     )
@@ -210,8 +210,8 @@ def get_new_game_state(
 ) -> GameState:
     new_game_state = GameState(
         running=True,
-        left_receptor=get_new_receptor(term_size),
-        right_receptor=get_new_receptor(term_size),
+        left_paddle=get_new_paddle(term_size),
+        right_paddle=get_new_paddle(term_size),
         ball=get_new_ball(term_size),
         score=(
             Score(left=0, right=0)
