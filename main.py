@@ -63,7 +63,28 @@ def write_game_state_to_debug_file(
         f.write(json.dumps(file_data, indent=2))
 
 
-def draw_game(pixels: list[list[str]]) -> None:
+def render(
+    game_state: GameState,
+    term_size: os.terminal_size,
+    left_paddle_vertical_offsets: range,
+    right_paddle_vertical_offsets: range,
+) -> None:
+    pixels = [[" " for _ in range(term_size.columns)] for _ in range(term_size.lines)]
+
+    # left paddle
+    for vertical_offset in left_paddle_vertical_offsets:
+        pixels[vertical_offset][2] = "="
+
+    # right paddle
+    for vertical_offset in right_paddle_vertical_offsets:
+        pixels[vertical_offset][term_size.columns - 2] = "="
+
+    # ball
+    ball_x = int(game_state.ball.vertical)
+    ball_y = int(game_state.ball.horizontal)
+    pixels[ball_x][ball_y] = "*"
+
+    # write resulting pixels to terminal
     frame = "\n".join(
         terminal_utils.ansi_rainbow_text("".join(line)) for line in pixels
     )
@@ -133,8 +154,6 @@ def get_angle_change_for_paddle_hit(
 def run_game_frame(game_state: GameState, term_size: os.terminal_size) -> None:
     assert term_size.columns > 5
     assert term_size.lines > 5
-
-    pixels = [[" " for _ in range(term_size.columns)] for _ in range(term_size.lines)]
 
     left_paddle_vertical_offsets = range(
         game_state.left_paddle.vertical - game_state.left_paddle.height // 2,
@@ -220,25 +239,15 @@ def run_game_frame(game_state: GameState, term_size: os.terminal_size) -> None:
             diff_from_270 = abs(270 - game_state.ball.angle)
             game_state.ball.angle -= diff_from_270 * 2
 
-    ## draw updates to the terminal screen
-
-    # left paddle
-    for vertical_offset in left_paddle_vertical_offsets:
-        pixels[vertical_offset][2] = "="
-
-    # right paddle
-    for vertical_offset in right_paddle_vertical_offsets:
-        pixels[vertical_offset][term_size.columns - 2] = "="
-
-    # ball
-    ball_x = int(game_state.ball.vertical)
-    ball_y = int(game_state.ball.horizontal)
-    pixels[ball_x][ball_y] = "*"
-
     if DEBUG:
         write_game_state_to_debug_file(game_state, term_size)
 
-    draw_game(pixels)
+    render(
+        game_state,
+        term_size,
+        left_paddle_vertical_offsets,
+        right_paddle_vertical_offsets,
+    )
 
 
 def get_new_paddle(term_size: os.terminal_size) -> Paddle:
