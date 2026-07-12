@@ -11,6 +11,7 @@ from terminal_ui import Viewport, controls_for_key, render_pixels
         ("s", FrameInput(left_movement=1.0)),
         ("k", FrameInput(right_movement=-1.0)),
         ("l", FrameInput(right_movement=1.0)),
+        (" ", FrameInput(start_requested=True)),
         ("x", FrameInput()),
         (None, FrameInput()),
     ],
@@ -29,6 +30,8 @@ def test_render_pixels_maps_logical_state_to_terminal_viewport() -> None:
     assert len(pixels) == 24
     assert all(len(row) == 80 for row in pixels)
     assert sum(row.count("*") for row in pixels) == 1
+    assert any("0 : 0" in row for row in pixels)
+    assert any("Press SPACE to serve" in row for row in pixels)
 
     paddle_columns = {
         column

@@ -41,3 +41,11 @@ def test_controls_support_held_and_simultaneous_keys(
 ) -> None:
     key_state = defaultdict(bool, {symbol: True for symbol in pressed})
     assert controls_for_key_state(key_state) == expected
+
+
+def test_controls_include_edge_triggered_start_request() -> None:
+    key_state = defaultdict(bool)
+
+    controls = controls_for_key_state(key_state, start_requested=True)
+
+    assert controls == FrameInput(start_requested=True)

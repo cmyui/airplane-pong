@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import cache
 from typing import Iterator, TextIO
 
-from game import Arena, FrameInput, GameState
+from game import Arena, FrameInput, GamePhase, GameState
 
 
 CLEAR_SCREEN = "\x1b[2J"
@@ -35,6 +35,8 @@ def controls_for_key(key: str | None) -> FrameInput:
             return FrameInput(right_movement=-1.0)
         case "l":
             return FrameInput(right_movement=1.0)
+        case " ":
+            return FrameInput(start_requested=True)
         case _:
             return FrameInput()
 
@@ -116,7 +118,32 @@ def render_pixels(
         viewport.columns,
     )
     pixels[ball_row][ball_column] = "*"
+
+    _draw_centered_text(
+        pixels,
+        row=0,
+        text=f"{game_state.score.left} : {game_state.score.right}",
+    )
+    if game_state.phase is GamePhase.SERVING:
+        _draw_centered_text(pixels, row=2, text="Press SPACE to serve")
+    elif game_state.phase is GamePhase.GAME_OVER:
+        winner = game_state.winner.value.title() if game_state.winner else "Nobody"
+        _draw_centered_text(
+            pixels,
+            row=2,
+            text=f"{winner} wins - press SPACE to restart",
+        )
     return ["".join(row) for row in pixels]
+
+
+def _draw_centered_text(
+    pixels: list[list[str]],
+    row: int,
+    text: str,
+) -> None:
+    visible_text = text[: len(pixels[row])]
+    start = (len(pixels[row]) - len(visible_text)) // 2
+    pixels[row][start : start + len(visible_text)] = visible_text
 
 
 def _logical_to_index(value: float, maximum: float, size: int) -> int:

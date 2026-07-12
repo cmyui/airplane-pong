@@ -1,6 +1,6 @@
 import math
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 
 
 @dataclass(frozen=True)
@@ -16,12 +16,14 @@ class GameRules:
     paddle_radius: float = 5.0
     paddle_inset: float = 2.5
     max_bounce_angle: float = 10.0
+    winning_score: int = 7
 
 
 @dataclass(frozen=True)
 class FrameInput:
     left_movement: float = 0.0
     right_movement: float = 0.0
+    start_requested: bool = False
 
 
 @dataclass
@@ -56,17 +58,25 @@ class Score:
     right: int = 0
 
 
+class Player(StrEnum):
+    LEFT = "left"
+    RIGHT = "right"
+
+
+class GamePhase(StrEnum):
+    SERVING = "serving"
+    PLAYING = "playing"
+    GAME_OVER = "game_over"
+
+
 @dataclass
 class GameState:
     left_paddle: Paddle
     right_paddle: Paddle
     ball: Ball
     score: Score
-
-
-class Player(Enum):
-    LEFT = "left"
-    RIGHT = "right"
+    phase: GamePhase
+    winner: Player | None
 
 
 @dataclass(frozen=True)
@@ -79,34 +89,15 @@ def new_game(
     rules: GameRules,
     score: Score | None = None,
 ) -> GameState:
-    center = arena.height / 2
+    left_paddle, right_paddle, ball = _new_round_objects(arena, rules)
     return GameState(
-        left_paddle=Paddle(
-            vertical=center,
-            horizontal=rules.paddle_inset,
-            radius=rules.paddle_radius,
-        ),
-        right_paddle=Paddle(
-            vertical=center,
-            horizontal=arena.width - rules.paddle_inset,
-            radius=rules.paddle_radius,
-        ),
-        ball=Ball(
-            vertical=center,
-            horizontal=arena.width / 2,
-            vertical_velocity=0.0,
-            horizontal_velocity=rules.ball_speed,
-        ),
+        left_paddle=left_paddle,
+        right_paddle=right_paddle,
+        ball=ball,
         score=Score(left=score.left, right=score.right) if score else Score(),
+        phase=GamePhase.SERVING,
+        winner=None,
     )
-
-
-def reset_round(
-    game_state: GameState,
-    arena: Arena,
-    rules: GameRules,
-) -> GameState:
-    return new_game(arena, rules, score=game_state.score)
 
 
 def apply_controls(
@@ -136,6 +127,19 @@ def step_game(
     delta_time: float,
     rules: GameRules,
 ) -> PointScored | None:
+    if game_state.phase is GamePhase.SERVING:
+        if controls.start_requested:
+            game_state.phase = GamePhase.PLAYING
+        return None
+
+    if game_state.phase is GamePhase.GAME_OVER:
+        if controls.start_requested:
+            game_state.score = Score()
+            game_state.winner = None
+            game_state.phase = GamePhase.PLAYING
+            _reset_positions(game_state, arena, rules)
+        return None
+
     apply_controls(game_state, arena, controls, delta_time, rules)
 
     ball = game_state.ball
@@ -168,11 +172,60 @@ def step_game(
 
     if ball.horizontal >= arena.width:
         game_state.score.left += 1
-        return PointScored(Player.LEFT)
-    if ball.horizontal <= 0:
+        event = PointScored(Player.LEFT)
+    elif ball.horizontal <= 0:
         game_state.score.right += 1
-        return PointScored(Player.RIGHT)
-    return None
+        event = PointScored(Player.RIGHT)
+    else:
+        return None
+
+    _reset_positions(game_state, arena, rules)
+    player_score = (
+        game_state.score.left if event.player is Player.LEFT else game_state.score.right
+    )
+    if player_score >= rules.winning_score:
+        game_state.phase = GamePhase.GAME_OVER
+        game_state.winner = event.player
+    else:
+        game_state.phase = GamePhase.SERVING
+    return event
+
+
+def _new_round_objects(
+    arena: Arena,
+    rules: GameRules,
+) -> tuple[Paddle, Paddle, Ball]:
+    center = arena.height / 2
+    return (
+        Paddle(
+            vertical=center,
+            horizontal=rules.paddle_inset,
+            radius=rules.paddle_radius,
+        ),
+        Paddle(
+            vertical=center,
+            horizontal=arena.width - rules.paddle_inset,
+            radius=rules.paddle_radius,
+        ),
+        Ball(
+            vertical=center,
+            horizontal=arena.width / 2,
+            vertical_velocity=0.0,
+            horizontal_velocity=rules.ball_speed,
+        ),
+    )
+
+
+def _reset_positions(
+    game_state: GameState,
+    arena: Arena,
+    rules: GameRules,
+) -> None:
+    (
+        game_state.left_paddle,
+        game_state.right_paddle,
+        game_state.ball,
+    ) = _new_round_objects(arena, rules)
 
 
 def _resolve_wall_collision(ball: Ball, arena: Arena) -> None:

@@ -10,7 +10,6 @@ from game import (
     GameRules,
     GameState,
     new_game,
-    reset_round,
     step_game,
 )
 from terminal_ui import TerminalController, TerminalRenderer, terminal_session
@@ -44,15 +43,13 @@ def run_game(
     while True:
         frame_start = time.perf_counter()
 
-        event = step_game(
+        step_game(
             game_state,
             arena,
             controller.poll(),
             delta_time,
             rules,
         )
-        if event is not None:
-            game_state = reset_round(game_state, arena, rules)
 
         if debug_writer is not None:
             debug_writer.write(game_state, arena, rules)

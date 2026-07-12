@@ -9,11 +9,11 @@ from debug_writer import DebugWriter
 from game import (
     Arena,
     FrameInput,
+    GamePhase,
     GameRules,
     GameState,
     Paddle,
     new_game,
-    reset_round,
     step_game,
 )
 
@@ -57,20 +57,35 @@ class KeyState(Protocol):
     def __getitem__(self, symbol: int, /) -> bool: ...
 
 
-def controls_for_key_state(key_state: KeyState) -> FrameInput:
+def controls_for_key_state(
+    key_state: KeyState,
+    start_requested: bool = False,
+) -> FrameInput:
     return FrameInput(
         left_movement=float(key_state[key.S]) - float(key_state[key.A]),
         right_movement=float(key_state[key.L]) - float(key_state[key.K]),
+        start_requested=start_requested,
     )
 
 
 class PygletController:
     def __init__(self, window: Window) -> None:
         self.key_state = key.KeyStateHandler()
+        self.start_requested = False
         window.push_handlers(self.key_state)
+        window.push_handlers(self)
+
+    def on_key_press(self, symbol: int, modifiers: int) -> None:
+        if symbol == key.SPACE:
+            self.start_requested = True
 
     def poll(self) -> FrameInput:
-        return controls_for_key_state(self.key_state)
+        controls = controls_for_key_state(
+            self.key_state,
+            start_requested=self.start_requested,
+        )
+        self.start_requested = False
+        return controls
 
 
 class PygletRenderer:
@@ -99,6 +114,20 @@ class PygletRenderer:
             color=(80, 255, 180),
             batch=self.batch,
         )
+        self.score_label = pyglet.text.Label(
+            "",
+            font_size=24,
+            color=(230, 230, 230, 255),
+            anchor_x="center",
+            anchor_y="top",
+        )
+        self.message_label = pyglet.text.Label(
+            "",
+            font_size=20,
+            color=(230, 230, 230, 255),
+            anchor_x="center",
+            anchor_y="center",
+        )
 
     def draw(
         self,
@@ -125,6 +154,22 @@ class PygletRenderer:
         )
         self.ball.radius = max(2.0, BALL_RADIUS * projection.scale)
         self.batch.draw()
+
+        self.score_label.text = f"{game_state.score.left}     {game_state.score.right}"
+        self.score_label.x = width / 2
+        self.score_label.y = height - 20
+        self.score_label.draw()
+
+        if game_state.phase is GamePhase.SERVING:
+            self.message_label.text = "Press SPACE to serve"
+        elif game_state.phase is GamePhase.GAME_OVER:
+            winner = game_state.winner.value.title() if game_state.winner else "Nobody"
+            self.message_label.text = f"{winner} wins - press SPACE to restart"
+        else:
+            self.message_label.text = ""
+        self.message_label.x = width / 2
+        self.message_label.y = height / 2 + 60
+        self.message_label.draw()
 
     @staticmethod
     def _place_paddle(
@@ -165,19 +210,13 @@ class PygletGameWindow(Window):
         pyglet.clock.schedule_interval(self.update, 1 / TARGET_FPS)
 
     def update(self, delta_time: float) -> None:
-        event = step_game(
+        step_game(
             self.game_state,
             self.arena,
             self.controller.poll(),
             min(delta_time, MAX_DELTA_TIME),
             self.rules,
         )
-        if event is not None:
-            self.game_state = reset_round(
-                self.game_state,
-                self.arena,
-                self.rules,
-            )
         if self.debug_writer is not None:
             self.debug_writer.write(self.game_state, self.arena, self.rules)
 

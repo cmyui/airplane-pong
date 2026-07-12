@@ -9,8 +9,9 @@ school; inspiration acquired.
 uv run main.py
 ```
 
-The left paddle uses `A`/`S`; the right paddle uses `K`/`L`. Press `Ctrl-C` or
-`Ctrl-D` to quit.
+The left paddle uses `A`/`S`; the right paddle uses `K`/`L`. Press `Space` to
+serve or restart a completed match. The first player to seven wins. Press
+`Ctrl-C` or `Ctrl-D` to quit.
 
 ## Run with OpenGL
 
