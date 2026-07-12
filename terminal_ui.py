@@ -155,16 +155,16 @@ def terminal_session(
     input_stream: TextIO | None = None,
     output_stream: TextIO | None = None,
 ) -> Iterator[None]:
-    input_stream = input_stream if input_stream is not None else sys.stdin
-    output_stream = output_stream if output_stream is not None else sys.stdout
-    old_terminal_state = termios.tcgetattr(input_stream)
+    resolved_input: TextIO = sys.stdin if input_stream is None else input_stream
+    resolved_output: TextIO = sys.stdout if output_stream is None else output_stream
+    old_terminal_state = termios.tcgetattr(resolved_input)
 
     try:
-        tty.setcbreak(input_stream.fileno())
-        output_stream.write(CLEAR_SCREEN + CURSOR_HOME + HIDE_CURSOR)
-        output_stream.flush()
+        tty.setcbreak(resolved_input.fileno())
+        resolved_output.write(CLEAR_SCREEN + CURSOR_HOME + HIDE_CURSOR)
+        resolved_output.flush()
         yield
     finally:
-        output_stream.write(SHOW_CURSOR + "\n")
-        output_stream.flush()
-        termios.tcsetattr(input_stream, termios.TCSADRAIN, old_terminal_state)
+        resolved_output.write(SHOW_CURSOR + "\n")
+        resolved_output.flush()
+        termios.tcsetattr(resolved_input, termios.TCSADRAIN, old_terminal_state)

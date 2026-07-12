@@ -1,7 +1,7 @@
 import json
 
 from game import Arena, GameRules, new_game
-from main import JsonDebugWriter
+from debug_writer import JsonDebugWriter
 
 
 def test_json_debug_writer_serializes_composed_game_state(tmp_path) -> None:
